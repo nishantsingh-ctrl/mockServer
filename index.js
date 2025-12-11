@@ -150,7 +150,6 @@ app.use((req, res, next) => {
   const method = req.method.toLowerCase();
   const path = req.path;
 
-  // Check direct match
   const routeKey = `${method}:${path}`;
   const handler = routes.get(routeKey);
 
@@ -227,7 +226,6 @@ async function seedSwaggersFromFiles() {
         const filePath = path.join(swaggerDir, file);
         const content = JSON.parse(fs.readFileSync(filePath, 'utf8'));
         await SwaggerModel.create({ filename: file, content });
-        console.log(`Seeded ${file} to MongoDB`);
       } catch (error) {
         console.error(`Failed to seed ${file}:`, error.message);
       }
@@ -906,16 +904,13 @@ function findBestMatchingExample(operation, requestBody, responses, spec) {
     return null;
   }
 
-  // Convert request body to searchable string representation
   const requestBodyStr = JSON.stringify(requestBody).toLowerCase();
 
-  // Extract key fields from request body for matching
   const requestFields = extractKeyFields(requestBody);
 
   let bestMatch = null;
   let bestMatchScore = 0;
 
-  // Iterate through all request examples
   for (const [exampleName, reqExample] of Object.entries(media.examples)) {
     let effectiveReqExample = reqExample;
     if (effectiveReqExample.$ref) {
@@ -928,19 +923,16 @@ function findBestMatchingExample(operation, requestBody, responses, spec) {
     const exampleValue = effectiveReqExample.value;
     const summary = effectiveReqExample.summary || '';
 
-    // Calculate match score based on multiple factors
     let matchScore = 0;
 
-    // 1. Exact orderType match (highest priority)
     if (requestBody.orderType && exampleValue.orderType) {
       if (requestBody.orderType === exampleValue.orderType) {
         matchScore += 100;
       } else {
-        continue; // Skip if orderType doesn't match
+        continue;
       }
     }
 
-    // 2. Match key fields from request body
     const exampleFields = extractKeyFields(exampleValue);
     Object.keys(requestFields).forEach((key) => {
       if (exampleFields[key] !== undefined) {
@@ -952,7 +944,6 @@ function findBestMatchingExample(operation, requestBody, responses, spec) {
       }
     });
 
-    // 3. Match summary keywords with request body content
     if (summary) {
       const summaryKeywords = extractKeywordsFromSummary(summary);
       summaryKeywords.forEach((keyword) => {
@@ -962,22 +953,17 @@ function findBestMatchingExample(operation, requestBody, responses, spec) {
       });
     }
 
-    // 4. Structural similarity (same fields present)
     const requestKeys = Object.keys(flattenObject(requestBody));
     const exampleKeys = Object.keys(flattenObject(exampleValue));
     const commonKeys = requestKeys.filter((k) => exampleKeys.includes(k));
     matchScore += commonKeys.length * 2;
 
-    // Update best match if this score is higher
     if (matchScore > bestMatchScore) {
-      // Find corresponding response example (try exact match first, then case-insensitive)
       for (const [code, response] of Object.entries(responses)) {
         const content = response.content?.['application/json'];
 
-        // Try exact match first
         let respExample = content?.examples?.[exampleName];
 
-        // If no exact match, try case-insensitive match
         if (!respExample && content?.examples) {
           const exampleNameLower = exampleName.toLowerCase();
           for (const [respExName, respExValue] of Object.entries(
@@ -1017,7 +1003,6 @@ function findBestMatchingExample(operation, requestBody, responses, spec) {
 function extractKeyFields(obj) {
   const fields = {};
 
-  // Extract important fields that are commonly used for matching
   const importantFields = [
     'orderType',
     'type',
@@ -1053,11 +1038,9 @@ function extractKeyFields(obj) {
         }
       }
 
-      // Recursively traverse objects and arrays
       if (typeof value === 'object' && !Array.isArray(value)) {
         traverse(value, [...path, key]);
       } else if (Array.isArray(value) && value.length > 0) {
-        // Check first item of array
         if (typeof value[0] === 'object') {
           traverse(value[0], [...path, key, '0']);
         }
@@ -1070,7 +1053,6 @@ function extractKeyFields(obj) {
 }
 
 function extractKeywordsFromSummary(summary) {
-  // Extract meaningful keywords from summary, removing common words
   const commonWords = [
     'the',
     'a',
@@ -1218,7 +1200,6 @@ function generateDynamicResponse(
     }
   }
 
-  // NEW LOGIC: Fuzzy match request body against examples using regex patterns
   if (requestBody && typeof requestBody === 'object') {
     const matchResult = findBestMatchingExample(
       operation,
